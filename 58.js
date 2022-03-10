@@ -1,154 +1,102 @@
+// https://m.58.com/zjk/ershoufang/47841927639738x.shtml
+// https://zjk.58.com/ershoufang/47841927639738x.shtm
+// https://zjk.58.com/dcrxjzjkhlx/ershoufang/p3/
+
+// https://m.58.com/esf-ajax/property/info/list/?city_id=3328&area_id=3338&shangquan_id=115006&page=2&page_size=25&is_ax_partition=0
+// https://m.58.com/esf-ajax/property/info/list/?city_id=3328&area_id=3338&shangquan_id=115006&page=3&page_size=25&is_ax_partition=0
+
+// C:\Users\Administrator\AppData\Local\google\Chrome\Application
+
 const puppeteer = require('puppeteer')
 const fs = require('fs')
-const crypto = require('crypto')
 
-const url = "https://zjk.lianjia.com/ershoufang/shacheng/"
-const file_path = './lianjia.csv'
+const url = "https://zjk.58.com/donghuayuanzjk/ershoufang/"
 
-// const url = "https://m.58.com/dcrxjzjkhlx/ershoufang/";
-// //window.__NUXT__.data[0].defaultList.data.list[5].info.sojInfo
+const header_names = ["价格", "单价", "面积", "格局", "小区", "楼层", "县", "镇", "代理公司", "代理人", "产权性质", "物业类型", "产权年限", "房本年限", "发布公司", "发布时间", "链接"]
 
-// for(var idx = 0; idx < 32; idx++){
-//     var a = 0
-//     try{
-//         a = window.__NUXT__.data[0].defaultList.data.list[idx].info.sojInfo.esf_id
-//     }catch(err){
-//         a = -1
-//     }
-//     console.log(idx + "::::::::" + a)
-// }
-// window.__NUXT__.data[0].defaultList.data.list.length
-// window.__NUXT__.data[0].defaultList.hasMore
-// //https://m.58.com/zjk/ershoufang/47850031954347x.shtml
+let csvContent = "data:text/csv;charset=utf-8,"
+csvContent = ""
 
-// //window.__NUXT__.data[0].viewData
-// //window.__NUXT__.data[0].guessData
+header_names.forEach((header)=> csvContent += header+"\t" )
+csvContent = csvContent + "\r\n"
+try {
+    const data = fs.writeFileSync('./58.csv', csvContent)
+} catch (err) {
+    console.error(err)
+}
 
-let create = () => {
-    const header_names = ["房屋编号", "数据编号", "价格", "单位价格", "小区", "县", "镇", "代理人", "代理公司", "联系电话", "房屋户型", "楼层", "建筑面积",
-    "户型结构", "套内面积", "建筑类型", "朝向", "建筑结构", "装修情况","梯户比例", "配备电梯", "挂牌时间", "交易权属", "上次交易",
-    "房屋用途", "房屋年限", "产权所属", "抵押信息", "房本备件","更新时间"]
-
-    let csvContent = "data:text/csv;charset=utf-8,"
-    csvContent = ""
-
-    header_names.forEach((header)=> csvContent += header+"\t" )
-    csvContent = csvContent + "\r\n"
-    try {
-        const data = fs.writeFileSync(file_path, csvContent)
-    } catch (err) {
-        console.error(err)
+check_null = async (page, label) =>{
+    try{
+        return await page.$eval(label, el => el.innerText)
+    }catch(err){
+        console.log(err)
+        return "null"
     }
 }
 
-if (!fs.existsSync(file_path)) {
-    create()
-}
-const data = fs.readFileSync(file_path, 'utf-8')
-const lines = data.split('\n')
-let house_id_hash = []
-if(lines.length > 1){
-    lines.shift()
-    lines.forEach(line => {
-        let house_id = line.split('\t')[0]
-        let house_hash = line.split('\t')[1]
-        house_id_hash[house_id] = house_hash
-    })
-}
-
-
 (async () => {
     const browser = await puppeteer.launch({
-        headless: true,
+        headless: false,
         defaultViewport: null,
         args: [
             '--window-size=1920,1080', '--no-sandbox'
         ],
+        executablePath: 'C:\\Users\\Administrator\\AppData\\Local\\google\\Chrome\\Application\\chrome.exe',
     })
     const page = await browser.newPage()
-    // await page.setRequestInterception(true)
-    // page.on('request', (req) => {
-    //     if(req.resourceType() === 'image'){
-    //         req.abort();
-    //     }
-    //     else {
-    //         req.continue();
-    //     }
-    // })
-    await page.goto(url, { waitUntil: 'networkidle0'})
-    let pn_arr = await page.$$eval('div.page-box > a', (arr) => arr.map((el)=> el.text))
-    pc = pn_arr[pn_arr.length - 1]
-    if(pn_arr[pn_arr.length - 1] == '下一页') pc = pn_arr[pn_arr.length - 2]
-    let house_pages = []
-    for(let pn = 1; pn <= pc; pn++){
-        await page.goto(url+"pg"+pn, { waitUntil: 'networkidle0'})
-        let house_list = await page.$$eval('.leftContent > ul > li', (arr) => arr.map((el)=> el.firstElementChild.href))
-        house_list.forEach(el=>house_pages.push(el))
-    }
-    for(let house_idx = 0; house_idx < house_pages.length; house_idx++){
-        await page.goto(house_pages[house_idx], { waitUntil: 'networkidle0'})
-        let house_id = house_pages[house_idx].split('/')[4].split('.')[0]
-        let price = await page.$eval('.content > div.price > span.total', el => el.innerText)
-        let unit_price = await page.$eval('.unitPrice > span', el => el.innerText)
-        let community_name = await page.$eval('.aroundInfo > .communityName > a.info', el => el.innerText)
-        let county_name = await page.$eval('.areaName > .info > a:nth-child(1)', el => el.innerText)
-        let town_name = await page.$eval('.areaName > .info > a:nth-child(2)', el => el.innerText)
-        let agent_name = await page.$eval('#zuanzhan > div > div > div > div > div > a', el => el.innerText)
-        let agent_company = await page.$eval('#zuanzhan > div > div > div> div> div > div', el => el.innerText)
-        let agent_call = await page.$eval('#zuanzhan > div > div > div:nth-child(3) > div:nth-child(3)', el => el.innerText)
-            
-        let house_info1 = {}
-        let house_info2 = {}
+    await page.goto(url)
+    let link_sum = []
+    let link_arr = await page.$$eval('.list-left > section:nth-child(3) > div > a', (arr) => arr.map((el)=> el.href.split('?')[0]))
+    link_sum = link_sum.concat(link_arr)
+    let is_next = true
+    while(is_next){
+        await page.waitForTimeout(3000)
         try{
-            house_info1 = await page.$eval('.base > .content > ul', el => {
-                let child_obj = {}
-                for(let idx = 0; idx < el.childElementCount; idx++){
-                    let name_len = el.children[idx].children[0].innerText.length
-                    let obj = el.children[idx].innerText
-                    child_obj[obj.substr(0,name_len)] = obj.substr(name_len).trim()
-                }
-                return child_obj
-            })
-            house_info2 = await page.$eval('.transaction > .content > ul', el => {
-                let child_obj = {}
-                for(let idx = 0; idx < el.childElementCount; idx++){
-                    let name_len = el.children[idx].children[0].innerText.length
-                    let obj = el.children[idx].innerText
-                    child_obj[obj.substr(0,name_len)] = obj.substr(name_len).trim()
-                }
-                return child_obj
-            })
+            let pn_arr = await page.$eval('.list-left > section.pagination-wrap > div > a.next.next-active', el => el)
         }catch(err){
-            console.log(err)
+            is_next = false
+        }finally{
+            if(is_next){
+                let link_arr = await page.$$eval('.list-left > section:nth-child(3) > div > a', (arr) => arr.map((el)=> el.href.split('?')[0]))
+                link_sum = link_sum.concat(link_arr)
+                await page.click('.list-left > section.pagination-wrap > div > a.next.next-active')
+            }
         }
+    }
+    link_sum.forEach(el => {
+        //"价格", "单价", "面积", "格局", "小区", "楼层", "县", "镇", "代理公司", "代理人", "产权性质", "物业类型", "产权年限", "房本年限", "发布公司", "发布时间", "链接"
+        let id = el.split('/')[4].split('.')[0]
+        await page.goto(el)
+        let price = await check_null(page, '.maininfo-price-wrap > span.maininfo-price-num')
+        let unit_price = await check_null(page, '.maininfo-avgprice-price')
+        let house_area = await check_null(page, '.maininfo-model-item-2 > div.maininfo-model-strong > i')
+        let house_type = await check_null(page, '.maininfo-model-strong')
+        let community_name = await check_null(page, '.maininfo-community > div:nth-child(1) > a')
+        let house_floor = await check_null(page, '.maininfo-model-weak')
+        let county_name = await check_null(page, '.maininfo-community-item-name > a:nth-child(1)')
+        let town_name = await check_null(page, '.maininfo-community-item-name > a:nth-child(2)')
+        let agent_company = await check_null(page, '.maininfo-broker-info-company')
+        let agent_name = await check_null(page, '.maininfo-broker-info-name')
+        let house_right = await check_null(page, '.houseInfo-main-item-name')
+        let property_type = await check_null(page, '.houseInfo-main-item-label')
+        let property_limit = await check_null(page, '.houseInfo-main-item-label')
 
-        let xml_name = {"房屋户型":"null", "所在楼层":"null", "建筑面积":"null","户型结构":"null", "套内面积":"null", "建筑类型":"null", "房屋朝向":"null", 
-        "建筑结构":"null", "装修情况":"null","梯户比例":"null", "配备电梯":"null", "挂牌时间":"null", "交易权属":"null", "上次交易":"null", 
-        "房屋用途":"null", "房屋年限":"null", "产权所属":"null", "抵押信息":"null", "房本备件":"null"}
-        for (let property in house_info1) {
-            if(xml_name.hasOwnProperty(property)) xml_name[property] = house_info1[property]
-        }
-        for (let property in house_info2) {
-            if(xml_name.hasOwnProperty(property)) xml_name[property] = house_info2[property]
-        }
-        let date_str = new Date().toJSON().split('T')[0]
-        let house_hash = crypto.createHash('md5').update(house_id+price+unit_price).digest('hex')
-        let content = house_id + "\t" + house_hash + "\t" + price + "\t" + unit_price + "\t" + community_name + "\t" + county_name +
-                    "\t" + town_name + "\t" + agent_name + "\t" + agent_company + "\t" + agent_call
-        for (let property in xml_name) {
-            content = content + "\t" + xml_name[property]
-        }
-        content = content + "\t" + date_str + "\r\n"
+        let house_age = await check_null(page, '.maininfo-model-strong')
 
-        console.log(house_id)
-        if(house_id_hash.hasOwnProperty(house_id) && house_id_hash[house_id] == house_hash) continue
-        console.log("############" + house_id)
+        let public_people = await check_null(page, '.houseInfo-main-item-name > a')
+        let public_date = await check_null(page, '.maininfo-model-strong')
+        let link = await check_null(page, '.houseInfo-main-item-name')
+
+        let content = id + "\t" + price + "\t" + unit_price + "\t" + community_name + "\t" + county_name + "\t" + town_name + "\t" + agent_name + "\t" + agent_company + "\t" + 
+                house_type + "\t" + house_floor + "\t" + house_area + "\t" + house_attribute + "\t" + house_purpose + "\t" + property_type + "\t" + property_limit + "\t" + 
+                house_age + "\t" + public_people + "\t" + public_date + "\t" + link + "\t" + house_right + "\r\n"
+        
         try {
-            house_id_hash[house_id] = house_hash
             fs.appendFileSync('./lianjia.csv', content)
         } catch (err) {
             console.error(err)
         }
-    }
+    })
+
     await browser.close()
 })()
