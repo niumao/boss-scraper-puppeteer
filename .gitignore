@@ -1,0 +1,19 @@
+node_modules/
+
+# npm
+npm-debug.log*
+
+# OS
+.DS_Store
+
+# editor
+.vscode/
+.idea/
+
+# atomic-write temp files left behind by scripts/*.js on a crash (saveJson tmp+rename pattern)
+*.tmp[0-9]*
+
+# build output (npm run build / scripts/build-binary.js)
+/dist/
+/boss-scraper
+/boss-scraper.exe

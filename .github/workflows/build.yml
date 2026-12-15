@@ -1,0 +1,78 @@
+name: Build binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JS syntax
+        run: |
+          for f in scripts/*.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+  build:
+    needs: syntax-check
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: boss-scraper-linux-x64
+            binary: boss-scraper
+          - os: windows-latest
+            artifact: boss-scraper-win-x64
+            binary: boss-scraper.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - name: Build single-file binary
+        run: npm run build
+
+      - name: Smoke test
+        shell: bash
+        run: ./dist/${{ matrix.binary }} --list-cities 京
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.binary }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Rename artifacts for release
+        run: |
+          mkdir release
+          cp artifacts/boss-scraper-linux-x64/boss-scraper release/boss-scraper-linux-x64
+          cp artifacts/boss-scraper-win-x64/boss-scraper.exe release/boss-scraper-win-x64.exe
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
